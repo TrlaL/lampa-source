@@ -10,6 +10,7 @@
  * Переменные окружения:
  *   PORT                 порт (8080)
  *   SOCKS_PROXY          socks5h://user:pass@host:1080  (socks5h = DNS через прокси)
+ *   SOCKS_REMOTE_DNS     true — socks5:// трактуется как socks5h:// (DNS на стороне прокси)
  *   ALLOWED_HOSTS        api.themoviedb.org,image.tmdb.org
  *   UPSTREAM_TIMEOUT_MS  таймаут запроса к TMDB (20000)
  *   LOG_REQUESTS         true — логировать каждый запрос
@@ -21,7 +22,14 @@ const https = require('https')
 const { SocksProxyAgent } = require('socks-proxy-agent')
 
 const PORT    = parseInt(process.env.PORT, 10) || 8080
-const SOCKS   = (process.env.SOCKS_PROXY || '').trim()
+
+// По умолчанию DNS резолвит SOCKS-сервер (socks5 -> socks5h, socks4 -> socks4a):
+// локальный DNS может не знать или подменять адреса TMDB.
+const REMOTE_DNS = !/^(0|false|no|off)$/i.test(process.env.SOCKS_REMOTE_DNS || 'true')
+const SOCKS      = ((raw) => REMOTE_DNS
+    ? raw.replace(/^socks5:\/\//i, 'socks5h://').replace(/^socks4:\/\//i, 'socks4a://')
+    : raw
+)((process.env.SOCKS_PROXY || '').trim())
 const TIMEOUT = parseInt(process.env.UPSTREAM_TIMEOUT_MS, 10) || 20000
 const LOG     = /^(1|true|yes|on)$/i.test(process.env.LOG_REQUESTS || '')
 const ALLOWED = (process.env.ALLOWED_HOSTS || 'api.themoviedb.org,image.tmdb.org')

@@ -72,6 +72,7 @@ docker compose up -d
 | Переменная | Сервис | По умолчанию | Описание |
 |---|---|---|---|
 | `SOCKS_PROXY` | tmdb-proxy | пусто | `socks5h://user:pass@host:port`; пусто — напрямую |
+| `SOCKS_REMOTE_DNS` | tmdb-proxy | `true` | `socks5://` автоматически становится `socks5h://`: DNS резолвит SOCKS-сервер |
 | `ALLOWED_HOSTS` | tmdb-proxy | `api.themoviedb.org,image.tmdb.org` | куда разрешено проксировать |
 | `UPSTREAM_TIMEOUT_MS` | tmdb-proxy | `20000` | таймаут запроса к TMDB |
 | `LOG_REQUESTS` | tmdb-proxy | `false` | лог каждого запроса |
