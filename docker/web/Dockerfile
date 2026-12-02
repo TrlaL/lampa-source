@@ -23,10 +23,11 @@ RUN node docker/web/build.js /out
 # ---------- runtime: nginx без root (слушает 8080, uid 101)
 FROM nginxinc/nginx-unprivileged:1.28-alpine AS runtime
 
-# Глушим стандартный default.conf, наш конфиг генерируется из шаблона при старте
-COPY --link docker/web/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --link docker/web/nginx/lampa.conf.template /etc/nginx/templates/lampa.conf.template
-COPY --link --chmod=755 docker/web/40-lampa-config.sh /docker-entrypoint.d/40-lampa-config.sh
+# Шаблон при старте рендерится в /etc/nginx/conf.d/default.conf (перезаписывает стандартный).
+# Без --link: он пересоздаёт родительские каталоги как root:root, и uid 101 теряет право
+# записи в /etc/nginx/conf.d — envsubst не может сгенерировать конфиг.
+COPY docker/web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --chmod=755 docker/web/40-lampa-config.sh /docker-entrypoint.d/40-lampa-config.sh
 COPY --link --from=build /out /usr/share/nginx/html
 
 # Значения по умолчанию (переопределяются в docker-compose / docker run -e)
