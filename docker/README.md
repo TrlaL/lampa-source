@@ -18,7 +18,7 @@ GitHub Actions (каждые 6 ч)
                  ├─ /            статика Lampa
                  ├─ /lampa-docker.js  runtime-конфиг: отключает прокси CUB, включает свой
                  └─ /tmdb/https://api.themoviedb.org/...  ─► tmdb-proxy ─► SOCKS5 ─► TMDB
-                    /tmdb/https://image.tmdb.org/...     (постеры кэшируются в nginx)
+                    /tmdb/https://image.tmdb.org/...     (постеры и ответы API кэшируются в nginx)
 ```
 
 | Образ | Что внутри |
@@ -80,6 +80,8 @@ docker compose up -d
 | `LAMPA_TMDB_PROXY_LOCK` | web | `true` | принудительный режим: каждый клиент всегда через ваш прокси, настройки прокси скрыты |
 | `LAMPA_TMDB_PROXY_URL` | web | `<origin>/tmdb` | адрес прокси для клиентов |
 | `TMDB_IMAGE_CACHE_SIZE` | web | `1g` | лимит кэша постеров |
+| `TMDB_API_CACHE_TTL` | web | `30m` | сколько хранить ответы API TMDB (`10m`, `1h`, `1d`) |
+| `TMDB_API_CACHE_SIZE` | web | `200m` | лимит кэша API |
 | `TMDB_PROXY_UPSTREAM` | web | `tmdb-proxy:8080` | адрес сервиса прокси для nginx |
 
 ## Ограничения
