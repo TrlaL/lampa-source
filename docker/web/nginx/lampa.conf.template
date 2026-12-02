@@ -1,0 +1,58 @@
+# Шаблон обрабатывается envsubst при старте контейнера (подставляются только переменные окружения,
+# nginx-переменные вида $uri не трогаются).
+
+proxy_cache_path /tmp/nginx-cache/tmdb levels=1:2 keys_zone=tmdb_img:20m max_size=${TMDB_IMAGE_CACHE_SIZE} inactive=30d use_temp_path=off;
+
+server {
+    listen 8080 default_server;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Lampa шлёт URL вида /tmdb/https://api.themoviedb.org/... — двойной слэш должен дожить до прокси
+    merge_slashes off;
+
+    # Резолвим tmdb-proxy лениво: nginx стартует, даже если сервиса прокси нет
+    resolver ${NGINX_RESOLVER} valid=30s ipv6=off;
+    set $tmdb_proxy ${TMDB_PROXY_UPSTREAM};
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location = /lampa-docker.js {
+        alias /tmp/lampa/lampa-docker.js;
+        default_type application/javascript;
+        add_header Cache-Control "no-cache";
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Постеры TMDB: кэшируем на диске контейнера
+    location ~ ^/tmdb/https?:/+image\.tmdb\.org/ {
+        proxy_pass http://$tmdb_proxy;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        proxy_cache tmdb_img;
+        proxy_cache_valid 200 30d;
+        proxy_cache_valid 404 1h;
+        proxy_cache_lock on;
+        proxy_cache_use_stale error timeout updating http_502 http_503 http_504;
+        add_header X-Cache-Status $upstream_cache_status;
+    }
+
+    # API TMDB: без кэша
+    location /tmdb/ {
+        proxy_pass http://$tmdb_proxy;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_read_timeout 30s;
+    }
+}

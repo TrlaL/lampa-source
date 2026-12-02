@@ -1,0 +1,34 @@
+# Развёртывание на целевом хосте:
+#   cp .env.example .env   # заполнить GHCR_OWNER и SOCKS_PROXY
+#   docker compose pull && docker compose up -d
+#
+# Обновление:
+#   docker compose pull && docker compose up -d
+
+name: lampa
+
+services:
+  web:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER in .env}/lampa-web:${LAMPA_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${LAMPA_BIND:-0.0.0.0}:${LAMPA_PORT:-8080}:8080"
+    environment:
+      LAMPA_TMDB_PROXY: ${LAMPA_TMDB_PROXY:-true}
+      LAMPA_TMDB_PROXY_URL: ${LAMPA_TMDB_PROXY_URL:-}
+      LAMPA_TMDB_PROXY_LOCK: ${LAMPA_TMDB_PROXY_LOCK:-true}
+      TMDB_IMAGE_CACHE_SIZE: ${TMDB_IMAGE_CACHE_SIZE:-1g}
+    depends_on:
+      - tmdb-proxy
+
+  tmdb-proxy:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER in .env}/lampa-tmdb-proxy:${LAMPA_TAG:-latest}
+    restart: unless-stopped
+    # Наружу не публикуется: доступен только web через внутреннюю сеть compose
+    environment:
+      SOCKS_PROXY: ${SOCKS_PROXY:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-api.themoviedb.org,image.tmdb.org}
+      LOG_REQUESTS: ${LOG_REQUESTS:-false}
+    # Чтобы достучаться до SOCKS5, запущенного на самом хосте: socks5h://host.docker.internal:1080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

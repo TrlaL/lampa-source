@@ -1,0 +1,116 @@
+name: Sync upstream and build Docker images
+
+# 1) По расписанию забираем обновления из yumata/lampa-source и вливаем в main этого форка.
+# 2) Если что-то пришло (или был push в main, или ручной запуск с force_build) —
+#    собираем образы lampa-web и lampa-tmdb-proxy и пушим в GHCR.
+#
+# Пуш, сделанный через GITHUB_TOKEN, не запускает другие workflow, поэтому
+# синхронизация и сборка живут в одном файле.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Собрать образы, даже если в upstream нет изменений'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: docker-main
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: yumata/lampa-source
+  UPSTREAM_BRANCH: main
+  REGISTRY: ghcr.io
+
+jobs:
+  sync:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.merge.outputs.updated }}
+      sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPO}.git" "${UPSTREAM_BRANCH}"
+
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "Upstream has no new commits"
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            git merge --no-edit -m "Merge upstream ${UPSTREAM_REPO}@$(git rev-parse --short FETCH_HEAD)" FETCH_HEAD
+            git push origin HEAD:main
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: >-
+      !cancelled() && needs.sync.result != 'failure' && (
+        github.event_name == 'push' ||
+        needs.sync.outputs.updated == 'true' ||
+        (github.event_name == 'workflow_dispatch' && inputs.force_build)
+      )
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: lampa-web
+            context: .
+            file: docker/web/Dockerfile
+          - image: lampa-tmdb-proxy
+            context: docker/tmdb-proxy
+            file: docker/tmdb-proxy/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.sync.outputs.sha || github.sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
