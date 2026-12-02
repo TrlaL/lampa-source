@@ -1,7 +1,7 @@
 # Шаблон обрабатывается envsubst при старте контейнера (подставляются только переменные окружения,
 # nginx-переменные вида $uri не трогаются).
 
-proxy_cache_path /tmp/nginx-cache/tmdb levels=1:2 keys_zone=tmdb_img:20m max_size=${TMDB_IMAGE_CACHE_SIZE} inactive=30d use_temp_path=off;
+proxy_cache_path /tmp/nginx-tmdb-cache levels=1:2 keys_zone=tmdb_img:20m max_size=${TMDB_IMAGE_CACHE_SIZE} inactive=30d use_temp_path=off;
 
 server {
     listen 8080 default_server;
