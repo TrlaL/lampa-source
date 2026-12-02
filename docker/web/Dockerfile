@@ -34,6 +34,7 @@ COPY --link --from=build /out /usr/share/nginx/html
 ENV LAMPA_TMDB_PROXY=true \
     LAMPA_TMDB_PROXY_URL= \
     LAMPA_TMDB_PROXY_LOCK=true \
+    LAMPA_TORRENTS_UNLOCK=true \
     TMDB_PROXY_UPSTREAM=tmdb-proxy:8080 \
     NGINX_RESOLVER=127.0.0.11 \
     TMDB_IMAGE_CACHE_SIZE=1g \

@@ -5,12 +5,40 @@
 #   LAMPA_TMDB_PROXY=true|false   включить свой прокси TMDB вместо встроенного прокси CUB
 #   LAMPA_TMDB_PROXY_URL=...      адрес прокси; по умолчанию <origin страницы>/tmdb
 #   LAMPA_TMDB_PROXY_LOCK=true    принудительно: настройки прокси скрыты и перезаписываются при каждой загрузке
+#   LAMPA_TORRENTS_UNLOCK=true    включить парсер (parser_use=true) на устройствах, где он ещё не задан;
+#                                 снимает скрытие «Парсер»/«TorrServer» в клиенте из RuStore
 set -eu
 
 OUT_DIR=/tmp/lampa
 OUT_FILE="$OUT_DIR/lampa-docker.js"
 
 mkdir -p "$OUT_DIR"
+
+# src/app.js отключает торренты (torrents_use=false) в Android-клиенте из RuStore, пока в
+# localStorage нет ключа parser_use. Скрипт грузится раньше app.js, поэтому достаточно задать
+# ключ до старта приложения. Значение, выбранное пользователем, не трогаем.
+append_torrents_unlock() {
+    case "$(echo "${LAMPA_TORRENTS_UNLOCK:-true}" | tr '[:upper:]' '[:lower:]')" in
+        1|true|yes|on) ;;
+        *)
+            echo "40-lampa-config: torrents unlock disabled"
+            return 0
+            ;;
+    esac
+
+    cat >> "$OUT_FILE" <<'EOF'
+(function(){
+    try {
+        if(window.localStorage.getItem('parser_use') === null) window.localStorage.setItem('parser_use', 'true');
+    }
+    catch(e){
+        console.warn('lampa-docker', e);
+    }
+})();
+EOF
+
+    echo "40-lampa-config: torrents unlock enabled"
+}
 
 case "$(echo "${LAMPA_TMDB_PROXY:-true}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on) enabled=1 ;;
@@ -20,6 +48,7 @@ esac
 if [ "$enabled" = 0 ]; then
     echo "/* lampa-docker: TMDB proxy disabled (LAMPA_TMDB_PROXY=${LAMPA_TMDB_PROXY:-}) */" > "$OUT_FILE"
     echo "40-lampa-config: TMDB proxy disabled"
+    append_torrents_unlock
     exit 0
 fi
 
@@ -96,3 +125,5 @@ cat > "$OUT_FILE" <<EOF
 EOF
 
 echo "40-lampa-config: TMDB proxy enabled (${url:-<origin>/tmdb}), lock=$lock"
+
+append_torrents_unlock
