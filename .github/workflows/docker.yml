@@ -114,3 +114,27 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # The server pulls the new images and restarts the containers.
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to the server
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_SECRET: ${{ secrets.DEPLOY_SECRET }}
+          SERVICE: lampa,lampa-tmdb-proxy
+        run: |
+          if [ -z "$DEPLOY_URL" ] || [ -z "$DEPLOY_SECRET" ]; then
+            echo "::error::Set the repository secrets DEPLOY_URL and DEPLOY_SECRET."
+            exit 1
+          fi
+          body=$(printf '{"service":"%s"}' "$SERVICE")
+          sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$DEPLOY_SECRET" | awk '{print $NF}')
+          curl --fail-with-body -sS --retry 2 --retry-delay 10 --retry-connrefused --max-time 600 \
+            -X POST "$DEPLOY_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Signature: sha256=$sig" \
+            -d "$body"
