@@ -1,0 +1,124 @@
+name: Sync upstream and publish Lampa
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: docker-main
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_SOURCE: yumata/lampa-source
+  UPSTREAM_WEB: yumata/lampa
+  REGISTRY: ghcr.io
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Sync the upstream source
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags "https://github.com/${UPSTREAM_SOURCE}.git" main
+          if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            git merge --no-edit FETCH_HEAD
+            git push origin HEAD:main
+          fi
+
+      - name: Check out the published upstream application
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM_WEB }}
+          ref: main
+          path: upstream-web
+          persist-credentials: false
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare the unmodified upstream web assets
+        id: assets
+        env:
+          CHECK_SCHEDULE: ${{ github.event_name == 'schedule' }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          revision=$(git -C upstream-web rev-parse HEAD)
+          image="${REGISTRY}/${OWNER,,}/lampa-web"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          if [[ "$CHECK_SCHEDULE" == true ]] && docker buildx imagetools inspect "$image:upstream-$revision" >/dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p build/site
+          git -C upstream-web archive HEAD | tar -xf - -C build/site
+          cp .github/docker/lampa-web.Dockerfile build/Dockerfile
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.assets.outputs.build == 'true'
+
+      - uses: docker/build-push-action@v6
+        if: steps.assets.outputs.build == 'true'
+        with:
+          context: build
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.assets.outputs.image }}:latest
+            ${{ steps.assets.outputs.image }}:upstream-${{ steps.assets.outputs.revision }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.assets.outputs.revision }}
+            org.opencontainers.image.url=https://github.com/yumata/lampa
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Mark image as published
+        id: publish
+        if: steps.assets.outputs.build == 'true'
+        run: echo "published=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Lampa to the server
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_SECRET: ${{ secrets.DEPLOY_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOY_URL" || -z "$DEPLOY_SECRET" ]]; then
+            echo "::error::Set the repository secrets DEPLOY_URL and DEPLOY_SECRET."
+            exit 1
+          fi
+          body='{"service":"lampa"}'
+          sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$DEPLOY_SECRET" | awk '{print $NF}')
+          curl --fail-with-body -sS --retry 2 --retry-delay 10 --retry-connrefused --max-time 600 \
+            -X POST "$DEPLOY_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Signature: sha256=$sig" \
+            -d "$body"
