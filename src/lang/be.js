@@ -220,6 +220,8 @@ export default {
     settings_server_link_one_descr: 'Укажыце асноўную спасылку на скрыпт TorrServer',
     settings_server_link_two: 'Дадатковая спасылка',
     settings_server_link_two_descr: 'Укажыце дадатковую спасылку на скрыпт TorrServer',
+    settings_server_other: 'Іншы торэнт-сервер',
+    settings_server_other_descr: 'Адрас торэнт-сервера, які працуе праз плагін. Відэа з яго лічацца торэнтамі',
     settings_server_additionally: 'Дадаткова',
     settings_server_client: 'Убудаваны кліент',
     settings_server_client_descr: 'Выкарыстоўваць убудаваны JS-кліент TorrServer, інакш запускаецца сістэмны.',
@@ -908,6 +910,11 @@ export default {
     card_history_descr: 'Глядзіце ў меню (Гісторыя)',
 
     keyboard_listen: 'Гаварыце, я слухаю...',
+    keyboard_voice: 'Голас',
+    keyboard_space: 'Прабел',
+    keyboard_erase: 'Сцерці',
+    keyboard_find: 'Знайсці',
+    search_recent: 'Нядаўнія запыты',
     keyboard_nomic: 'Няма доступу да мікрафона',
 
     notice_new_quality: 'Даступна новая якасць',

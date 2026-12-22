@@ -220,6 +220,8 @@ export default {
     settings_server_link_one_descr: 'Укажете главната връзка към TorrServer-а',
     settings_server_link_two: 'Допълнителна връзка',
     settings_server_link_two_descr: 'Укажете допълнителна връзка към TorrServer-а',
+    settings_server_other: 'Друг торент сървър',
+    settings_server_other_descr: 'Адрес на торент сървър, който работи чрез плъгин. Видеата от него се считат за торенти',
     settings_server_additionally: 'Допълнително',
     settings_server_client: 'Вграден клиент',
     settings_server_client_descr: 'Използване на вграденият TorrServe JS клиент, в противен случай ще се стартира системният клиент.',
@@ -904,6 +906,11 @@ export default {
     card_history_descr: 'Виж менюто (История)',
 
     keyboard_listen: 'Говори, аз слушам...',
+    keyboard_voice: 'Глас',
+    keyboard_space: 'Интервал',
+    keyboard_erase: 'Изтрий',
+    keyboard_find: 'Търси',
+    search_recent: 'Скорошни търсения',
     keyboard_nomic: 'Няма достъп до микрофона',
 
     notice_new_quality: 'Налично ново качество',

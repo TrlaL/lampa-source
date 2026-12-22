@@ -221,6 +221,8 @@ export default {
     settings_server_link_one_descr: 'Lien principal vers le script TorrServer',
     settings_server_link_two: 'Lien secondaire',
     settings_server_link_two_descr: 'Lien supplémentaire vers le script TorrServer',
+    settings_server_other: 'Autre serveur torrent',
+    settings_server_other_descr: 'Adresse d’un serveur torrent qui fonctionne via un plugin. Ses vidéos sont considérées comme des torrents',
     settings_server_additionally: 'Additionnel',
     settings_server_client: 'Client intégré',
     settings_server_client_descr: 'Utiliser le client JS TorrServer intégré, sinon le client système sera lancé.',
@@ -904,6 +906,11 @@ export default {
     card_history_descr: 'Voir dans le menu (Historique)',
 
     keyboard_listen: 'Parlez, j\'écoute...',
+    keyboard_voice: 'Voix',
+    keyboard_space: 'Espace',
+    keyboard_erase: 'Effacer',
+    keyboard_find: 'Trouver',
+    search_recent: 'Recherches récentes',
     keyboard_nomic: 'Aucun accès au microphone',
 
     notice_new_quality: 'Nouvelle qualité disponible',
